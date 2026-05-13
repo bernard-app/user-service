@@ -1,0 +1,188 @@
+package storage
+
+import (
+	"bernard-user-service/internal/domain/entity"
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	sq "github.com/Masterminds/squirrel"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+func (s *Storage) CreateUser(ctx context.Context, user *entity.User) (*entity.User, error) {
+	const op = "storage.CreateUser"
+
+	tx := s.getEngine(ctx)
+	
+	query, args, err := sq.
+		Insert("users").
+		Columns("id", "email", "username").
+		Values(user.ID, user.Email, user.Username).
+		Suffix("RETURNING id, email, username, created_at, updated_at").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot build query: %w", op, err)
+	}
+
+	var createdUser entity.User
+	
+	err = tx.QueryRow(ctx, query, args...).Scan(&createdUser.ID, &createdUser.Email, &createdUser.Username, &createdUser.CreatedAt, &createdUser.UpdatedAt)
+	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return nil, fmt.Errorf("%s: user already exists: %w", op, err)
+		}
+		
+		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
+	}
+
+	return &createdUser, nil
+}
+
+func (s *Storage) UpdateUser(ctx context.Context, user *entity.UpdateUser, userID uuid.UUID) (*entity.User, error) {
+	const op = "storage.UpdateUser"
+
+	tx := s.getEngine(ctx)
+
+	builder := sq.Update("users")
+
+	if user.Email != nil {
+		builder = builder.Set("email", user.Email)
+	}
+
+	if user.UserName != nil {
+		builder = builder.Set("username", user.UserName)
+	}
+
+	query, args, err := builder.
+		Where(sq.Eq{"id": userID}).
+		Suffix("RETURNING id, email, username, created_at, updated_at").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot build query: %w", op, err)
+	}
+
+	var updatedUser entity.User
+
+	err = tx.QueryRow(ctx, query, args...).Scan(&updatedUser.ID, &updatedUser.Email, &updatedUser.Username, &updatedUser.CreatedAt, &updatedUser.UpdatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
+	}
+
+	return &updatedUser, nil
+}
+
+func (s *Storage) SoftDelete(ctx context.Context, userID uuid.UUID) (error) {
+	const op = "storage.SoftDelete"
+
+	tx := s.getEngine(ctx)
+	
+	query, args, err := sq.
+		Update("users").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("%s: cannot build query: %w", op, err)
+	}
+
+	_, err = tx.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("%s: cannot exec query: %w", op, err)
+	}
+
+	return nil
+}
+
+func (s *Storage) DeleteUser(ctx context.Context, userID uuid.UUID) (error) {
+	const op = "storage.DeleteUser"
+
+	tx := s.getEngine(ctx)
+
+	query, args, err := sq.
+		Delete("users").
+		Where(sq.Eq{"id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("%s: cannot build query: %w", op, err)
+	}
+
+	_, err = tx.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("%s: cannot exec query: %w", op, err)
+	}
+
+	return nil
+}
+
+func (s *Storage) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, error) {
+	const op = "storage.GetUser"
+
+	tx := s.getEngine(ctx)
+
+	query, args, err := sq.
+		Select("id", "email", "username", "created_at", "updated_at").
+		From("users").
+		Where(sq.Eq{"id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot build query: %w", op, err)
+	}
+
+	var user entity.User
+
+	err = tx.QueryRow(ctx, query, args...).Scan(&user.ID, &user.Email, &user.Username, &user.CreatedAt, &user.UpdatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
+	}
+
+	return &user, nil
+}
+
+func (s *Storage) GetUsersList(ctx context.Context, limit, offset uint64) ([]*entity.User, error) {
+	const op = "storage.GetUsersList"
+
+	tx := s.getEngine(ctx)
+
+	query, args, err := sq.
+		Select("id, email, username, created_at, updated_at, deleted_at").
+		From("users").
+		Limit(limit).
+		Offset(offset).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot build query: %w", op, err)
+	}
+
+	var users []*entity.User
+
+	rows, err := tx.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot query: %w", op, err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var user entity.User
+
+		err = rows.Scan(&user.ID, &user.Email, &user.Username, &user.CreatedAt, &user.UpdatedAt, &user.DeletedAt)
+		if err != nil {
+			return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
+		}
+
+		users = append(users, &user)
+	}
+
+	return users, nil
+} 
