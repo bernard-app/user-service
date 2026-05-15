@@ -22,10 +22,11 @@ type User struct {
 	ID uuid.UUID `json:"id"`
 	Email string `json:"email"`
 	Username string `json:"username"`
+	Status string `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	DeletedAt time.Time `json:"deleted_at"`
-	Settings Settings `json:"settings"`
+	Settings *Settings `json:"settings"`
 }
 
 type Settings struct {

@@ -19,9 +19,9 @@ func (s *Storage) CreateUser(ctx context.Context, user *entity.User) (*entity.Us
 	
 	query, args, err := sq.
 		Insert("users").
-		Columns("id", "email", "username").
-		Values(user.ID, user.Email, user.Username).
-		Suffix("RETURNING id, email, username, created_at, updated_at").
+		Columns("id", "email", "username", "status").
+		Values(user.ID, user.Email, user.Username, user.Status).
+		Suffix("RETURNING id, email, username, status, created_at, updated_at").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -30,7 +30,7 @@ func (s *Storage) CreateUser(ctx context.Context, user *entity.User) (*entity.Us
 
 	var createdUser entity.User
 	
-	err = tx.QueryRow(ctx, query, args...).Scan(&createdUser.ID, &createdUser.Email, &createdUser.Username, &createdUser.CreatedAt, &createdUser.UpdatedAt)
+	err = tx.QueryRow(ctx, query, args...).Scan(&createdUser.ID, &createdUser.Email, &createdUser.Username, &createdUser.Status, &createdUser.CreatedAt, &createdUser.UpdatedAt)
 	if err != nil {
 		var pgErr *pgconn.PgError
 
@@ -44,24 +44,19 @@ func (s *Storage) CreateUser(ctx context.Context, user *entity.User) (*entity.Us
 	return &createdUser, nil
 }
 
-func (s *Storage) UpdateUser(ctx context.Context, user *entity.UpdateUser, userID uuid.UUID) (*entity.User, error) {
+func (s *Storage) UpdateUserName(ctx context.Context, username string, userID uuid.UUID) (*entity.User, error) {
 	const op = "storage.UpdateUser"
 
 	tx := s.getEngine(ctx)
 
 	builder := sq.Update("users")
-
-	if user.Email != nil {
-		builder = builder.Set("email", user.Email)
-	}
-
-	if user.UserName != nil {
-		builder = builder.Set("username", user.UserName)
-	}
+	
+	builder = builder.Set("username", username)
 
 	query, args, err := builder.
+		Set("updated_at", time.Now()).
 		Where(sq.Eq{"id": userID}).
-		Suffix("RETURNING id, email, username, created_at, updated_at").
+		Suffix("RETURNING id, email, username, status, created_at, updated_at").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -70,7 +65,7 @@ func (s *Storage) UpdateUser(ctx context.Context, user *entity.UpdateUser, userI
 
 	var updatedUser entity.User
 
-	err = tx.QueryRow(ctx, query, args...).Scan(&updatedUser.ID, &updatedUser.Email, &updatedUser.Username, &updatedUser.CreatedAt, &updatedUser.UpdatedAt)
+	err = tx.QueryRow(ctx, query, args...).Scan(&updatedUser.ID, &updatedUser.Email, &updatedUser.Username, &updatedUser.Status, &updatedUser.CreatedAt, &updatedUser.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
@@ -78,7 +73,34 @@ func (s *Storage) UpdateUser(ctx context.Context, user *entity.UpdateUser, userI
 	return &updatedUser, nil
 }
 
-func (s *Storage) SoftDelete(ctx context.Context, userID uuid.UUID) (error) {
+func (s *Storage) UpdateUserStatus(ctx context.Context, status string, userID uuid.UUID) (*entity.User, error) {
+	const op = "storage.UpdateUserStatus"
+
+	tx := s.getEngine(ctx)
+
+	query, args, err := sq.
+		Update("users").
+		Set("status", status).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"id": userID}).
+		Suffix("RETURNING id, email, username, status, created_at, updated_at").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot build query: %w", op, err)
+	}
+
+	var user entity.User
+	
+	err = tx.QueryRow(ctx, query, args...).Scan(&user.ID, &user.Email, &user.Username, &user.Status, &user.CreatedAt, &user.UpdatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
+	}
+	
+	return &user, nil
+}
+
+func (s *Storage) SoftDelete(ctx context.Context, userID uuid.UUID) error {
 	const op = "storage.SoftDelete"
 
 	tx := s.getEngine(ctx)
@@ -101,7 +123,7 @@ func (s *Storage) SoftDelete(ctx context.Context, userID uuid.UUID) (error) {
 	return nil
 }
 
-func (s *Storage) DeleteUser(ctx context.Context, userID uuid.UUID) (error) {
+func (s *Storage) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	const op = "storage.DeleteUser"
 
 	tx := s.getEngine(ctx)
@@ -129,7 +151,7 @@ func (s *Storage) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, 
 	tx := s.getEngine(ctx)
 
 	query, args, err := sq.
-		Select("id", "email", "username", "created_at", "updated_at").
+		Select("id", "email", "username", "status", "created_at", "updated_at").
 		From("users").
 		Where(sq.Eq{"id": userID}).
 		PlaceholderFormat(sq.Dollar).
@@ -140,7 +162,7 @@ func (s *Storage) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, 
 
 	var user entity.User
 
-	err = tx.QueryRow(ctx, query, args...).Scan(&user.ID, &user.Email, &user.Username, &user.CreatedAt, &user.UpdatedAt)
+	err = tx.QueryRow(ctx, query, args...).Scan(&user.ID, &user.Email, &user.Username, &user.Status, &user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
@@ -154,7 +176,7 @@ func (s *Storage) GetUsersList(ctx context.Context, limit, offset uint64) ([]*en
 	tx := s.getEngine(ctx)
 
 	query, args, err := sq.
-		Select("id, email, username, created_at, updated_at, deleted_at").
+		Select("id, email, username, status, created_at, updated_at, deleted_at").
 		From("users").
 		Limit(limit).
 		Offset(offset).
@@ -176,7 +198,7 @@ func (s *Storage) GetUsersList(ctx context.Context, limit, offset uint64) ([]*en
 	for rows.Next() {
 		var user entity.User
 
-		err = rows.Scan(&user.ID, &user.Email, &user.Username, &user.CreatedAt, &user.UpdatedAt, &user.DeletedAt)
+		err = rows.Scan(&user.ID, &user.Email, &user.Username, &user.Status, &user.CreatedAt, &user.UpdatedAt, &user.DeletedAt)
 		if err != nil {
 			return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 		}
@@ -186,3 +208,48 @@ func (s *Storage) GetUsersList(ctx context.Context, limit, offset uint64) ([]*en
 
 	return users, nil
 } 
+
+func (s *Storage) GetDeletedUsers(ctx context.Context, limit, offset uint64) ([]*entity.User, error) {
+	const op = "storage.GetDeletedUsers"
+
+	tx := s.getEngine(ctx)
+
+	thirtyDaysAgo := time.Now().AddDate(0, 0, -30)
+	
+	query, args, err := sq.
+		Select("id", "email", "username", "status", "deleted_at").
+		From("users").
+		Where(sq.And{
+			sq.NotEq{"deleted_at": nil},
+			sq.Lt{"deleted_at": thirtyDaysAgo},
+		}).
+		Limit(limit).
+		Offset(offset).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot get deleted users: %w", op, err)
+	}
+
+	var users []*entity.User
+
+	rows, err := tx.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot query rows: %w", op, err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var user entity.User
+
+		err = rows.Scan(&user.ID, &user.Email, &user.Username, &user.Status, &user.DeletedAt)
+		if err != nil {
+			return nil, fmt.Errorf("%s: cannot scan user: %w", op, err)
+		}
+
+		users = append(users, &user)
+	}
+
+	return users, nil
+}
