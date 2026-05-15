@@ -16,8 +16,8 @@ func (s *Storage) CreateSettings(ctx context.Context, settings *entity.Settings,
 
 	query, args, err := sq.
 		Insert("settings").
-		Columns("user_id", "theme", "timezone", "lang").
-		Values(userID, settings.Theme, settings.TimeZone, settings.Language).
+		Columns("user_id", "timezone").
+		Values(userID, settings.TimeZone).
 		Suffix("RETURNING theme, timezone, lang").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()

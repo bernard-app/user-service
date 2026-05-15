@@ -3,11 +3,14 @@ package application
 import (
 	"bernard-user-service/internal/application/dicontainer"
 	"bernard-user-service/internal/config"
-	"bernard-user-service/internal/grpc"
+	srv "bernard-user-service/internal/grpc"
 	"context"
 	"log/slog"
 	"net"
 	"sync"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/reflection"
 )
 
 type Application struct {
@@ -49,6 +52,12 @@ func (a *Application) Run(ctx context.Context) error {
 		return err
 	}
 
+	a.grpcServer = grpc.NewServer()
+
+	srv.Register(a.grpcServer, a.container.UseCase, a.log)
+
+	reflection.Register(a.grpcServer)
+	
 	a.wg.Go(
 		func() {
 			a.log.Info("Run: server started", "address", a.cfg.HTTPServer.Address)
@@ -57,6 +66,13 @@ func (a *Application) Run(ctx context.Context) error {
 			if err != nil {
 				a.log.Error("failed to serve", "error", err)
 			}
+		},
+	)
+
+	a.wg.Go(
+		func() {
+			a.log.Info("cron running")
+			a.container.Cron.Cron.StartBlocking()
 		},
 	)
 
@@ -71,6 +87,8 @@ func (a *Application) Shutdown() {
 	if err != nil {
 		a.log.Error("error closing DB connection")
 	}
+
+	a.container.Cron.Cron.Stop()
 	
 	a.wg.Wait()
 

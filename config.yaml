@@ -1,5 +1,5 @@
 env: "local"
 http_server:
-  address: 0.0.0.0:8089
+  address: 0.0.0.0:8091
   timeout: 4s
   idle_timeout: 60s

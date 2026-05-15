@@ -14,7 +14,8 @@ type TxManager interface {
 
 type Storage interface {
 	CreateUser(ctx context.Context, user *entity.User) (*entity.User, error)
-	UpdateUser(ctx context.Context, user *entity.UpdateUser, userID uuid.UUID) (*entity.User, error)
+	UpdateUserName(ctx context.Context, username string, userID uuid.UUID) (*entity.User, error) 
+	UpdateUserStatus(ctx context.Context, status string, userID uuid.UUID) (*entity.User, error)
 	SoftDelete(ctx context.Context, userID uuid.UUID) (error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) (error)
 	GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, error)
