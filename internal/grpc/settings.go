@@ -2,7 +2,9 @@ package grpc
 
 import (
 	"bernard-user-service/internal/domain/entity"
+	"bernard-user-service/internal/usecase"
 	"context"
+	"errors"
 	"math"
 
 	usersv1 "github.com/bernard-app/bernard-protos/pkg/users_v1"
@@ -27,6 +29,10 @@ func (uh *UserHandler) UpdateSettings(ctx context.Context, req *usersv1.UpdateSe
 
 	updatedSettings, err := uh.uc.UpdateSettings(ctx, &update, userID)
 	if err != nil {
+		if errors.Is(err, usecase.ErrSettingsNotFound) {
+			return nil, status.Error(codes.NotFound, "settings not found")
+		}
+		
 		return nil, status.Error(codes.Internal, "internal server error")
 	}
 
@@ -52,6 +58,10 @@ func (uh *UserHandler) GetSettings(ctx context.Context, req *usersv1.GetSettings
 
 	settings, err := uh.uc.GetSettings(ctx, userID)
 	if err != nil {
+		if errors.Is(err, usecase.ErrSettingsNotFound) {
+			return nil, status.Error(codes.NotFound, "settings not found")
+		}
+		
 		return nil, status.Error(codes.Internal, "internal server error")
 	}
 
