@@ -2,11 +2,14 @@ package storage
 
 import (
 	"bernard-user-service/internal/domain/entity"
+	"bernard-user-service/internal/usecase"
 	"context"
+	"errors"
 	"fmt"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (s *Storage) CreateSettings(ctx context.Context, settings *entity.Settings, userID uuid.UUID) (*entity.Settings, error) {
@@ -29,6 +32,12 @@ func (s *Storage) CreateSettings(ctx context.Context, settings *entity.Settings,
 
 	err = tx.QueryRow(ctx, query, args...).Scan(&createdSettings.Theme, &createdSettings.TimeZone, &createdSettings.Language)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return nil, usecase.ErrSettingsExists
+		}
+		
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
 
@@ -67,6 +76,12 @@ func (s *Storage) UpdateSettings(ctx context.Context, settings *entity.UpdateSet
 
 	err = tx.QueryRow(ctx, query, args...).Scan(&updatedSettings.Theme, &updatedSettings.TimeZone, &updatedSettings.Language)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return nil, usecase.ErrSettingsNotFound
+		}
+		
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
 
@@ -92,6 +107,12 @@ func (s *Storage) GetSettings(ctx context.Context, userID uuid.UUID) (*entity.Se
 
 	err = tx.QueryRow(ctx, query, args...).Scan(&settings.Theme, &settings.TimeZone, &settings.Language)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return nil, usecase.ErrSettingsNotFound
+		}
+		
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
 

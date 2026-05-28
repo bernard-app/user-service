@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bernard-user-service/internal/domain/entity"
+	"bernard-user-service/internal/usecase"
 	"context"
 	"errors"
 	"fmt"
@@ -35,7 +36,7 @@ func (s *Storage) CreateUser(ctx context.Context, user *entity.User) (*entity.Us
 		var pgErr *pgconn.PgError
 
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return nil, fmt.Errorf("%s: user already exists: %w", op, err)
+			return nil, fmt.Errorf("%s: %w", op, usecase.ErrUserExists)
 		}
 		
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
@@ -67,6 +68,12 @@ func (s *Storage) UpdateUserName(ctx context.Context, username string, userID uu
 
 	err = tx.QueryRow(ctx, query, args...).Scan(&updatedUser.ID, &updatedUser.Email, &updatedUser.Username, &updatedUser.Status, &updatedUser.CreatedAt, &updatedUser.UpdatedAt)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return nil, fmt.Errorf("%s: %w", op, usecase.ErrUserNotFound)
+		}
+		
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
 
@@ -94,6 +101,12 @@ func (s *Storage) UpdateUserStatus(ctx context.Context, status string, userID uu
 	
 	err = tx.QueryRow(ctx, query, args...).Scan(&user.ID, &user.Email, &user.Username, &user.Status, &user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return nil, fmt.Errorf("%s: %w", op, usecase.ErrUserNotFound)
+		}
+		
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
 	
@@ -117,6 +130,12 @@ func (s *Storage) SoftDelete(ctx context.Context, userID uuid.UUID) error {
 
 	_, err = tx.Exec(ctx, query, args...)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return fmt.Errorf("%s: %w", op, usecase.ErrUserNotFound)
+		}
+		
 		return fmt.Errorf("%s: cannot exec query: %w", op, err)
 	}
 
@@ -139,6 +158,12 @@ func (s *Storage) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 
 	_, err = tx.Exec(ctx, query, args...)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return fmt.Errorf("%s: %w", op, usecase.ErrUserNotFound)
+		}
+		
 		return fmt.Errorf("%s: cannot exec query: %w", op, err)
 	}
 
@@ -164,6 +189,12 @@ func (s *Storage) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, 
 
 	err = tx.QueryRow(ctx, query, args...).Scan(&user.ID, &user.Email, &user.Username, &user.Status, &user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return nil, fmt.Errorf("%s: %w", op, usecase.ErrUserNotFound)
+		}
+		
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
 

@@ -3,6 +3,8 @@ package usecase
 import (
 	"bernard-user-service/internal/domain/entity"
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 )
@@ -17,12 +19,20 @@ func (u *UseCase) CreateUserProfile(ctx context.Context, user *entity.User, sett
 
 		createdUser, err = u.db.CreateUser(ctxTx, user)
 		if err != nil {
-			return err
+			if errors.Is(err, ErrUserExists) {
+				return fmt.Errorf("%s: %w", op, ErrUserExists)
+			}
+			
+			return fmt.Errorf("%s: %w", op, err)
 		}
 
 		createdUser.Settings, err = u.db.CreateSettings(ctxTx, settings, user.ID)
 		if err != nil {
-			return err
+			if errors.Is(err, ErrSettingsExists) {
+				return fmt.Errorf("%s: %w", op, ErrSettingsExists)
+			}
+			
+			return fmt.Errorf("%s: %w", op, err)
 		}
 		
 		return nil
@@ -43,6 +53,10 @@ func (u *UseCase) UpdateUser(ctx context.Context, username string, userID uuid.U
 	if err != nil {
 		u.log.Error("cannot update user", "op", op, "error", err)
 
+		if errors.Is(err, ErrUserNotFound) {
+			return nil, fmt.Errorf("%s: %w", op, ErrUserNotFound)
+		}
+		
 		return nil, err
 	}
 
@@ -56,6 +70,10 @@ func (u *UseCase) UpdateUserStatus(ctx context.Context, status string, userID uu
 	if err != nil {
 		u.log.Error("cannot udpate user's status", "op", op, "error", err)
 
+		if errors.Is(err, ErrUserNotFound) {
+			return nil, fmt.Errorf("%s: %w", op, ErrUserNotFound)
+		}
+		
 		return nil, err
 	}
 
@@ -69,6 +87,10 @@ func (u *UseCase) SoftDeleteUser(ctx context.Context, userID uuid.UUID) error {
 	if err != nil {
 		u.log.Error("cannot soft delete user", "op", op, "error", err)
 
+		if errors.Is(err, ErrUserNotFound) {
+			return fmt.Errorf("%s: %w", op, ErrUserNotFound)
+		}
+		
 		return err
 	}
 
@@ -82,6 +104,10 @@ func (u *UseCase) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, 
 	if err != nil {
 		u.log.Error("cannot get user", "op", op, "error", err)
 
+		if errors.Is(err, ErrUserNotFound) {
+			return nil, fmt.Errorf("%s: %w", op, ErrUserNotFound)
+		}
+		
 		return nil, err
 	}
 

@@ -2,7 +2,9 @@ package grpc
 
 import (
 	"bernard-user-service/internal/domain/entity"
+	"bernard-user-service/internal/usecase"
 	"context"
+	"errors"
 
 	usersint "github.com/bernard-app/bernard-protos/pkg/users_internal_v1"
 	usersv1 "github.com/bernard-app/bernard-protos/pkg/users_v1"
@@ -30,6 +32,10 @@ func (uih *UserInternalHandler) CreateUserProfile(ctx context.Context, req *user
 
 	createdUser, err := uih.uc.CreateUserProfile(ctx, &user, &settings)
 	if err != nil {
+		if errors.Is(err, usecase.ErrUserExists) {
+			return nil, status.Error(codes.AlreadyExists, "user already exists")
+		}
+		
 		return nil, status.Error(codes.Internal, "Internal server error")
 	}
 
@@ -44,6 +50,10 @@ func (uh *UserHandler) UpdateUserName(ctx context.Context, req *usersv1.UpdateUs
 
 	updatedUser, err := uh.uc.UpdateUser(ctx, req.GetUsername(), userID)
 	if err != nil {
+		if errors.Is(err, usecase.ErrUserNotFound) {
+			return nil, status.Error(codes.NotFound, "user not found")
+		}
+		
 		return nil, status.Error(codes.Internal, "internal server error")
 	}
 	
@@ -65,6 +75,10 @@ func (uh *UserHandler) UpdateUserStatus(ctx context.Context, req *usersv1.Update
 
 	user, err := uh.uc.UpdateUserStatus(ctx, req.GetStatus(), userID)
 	if err != nil {
+		if errors.Is(err, usecase.ErrUserNotFound) {
+			return nil, status.Error(codes.NotFound, "user not found")
+		}
+		
 		return nil, status.Error(codes.Internal, "internal server error")
 	}
 	
@@ -86,6 +100,10 @@ func (uih *UserInternalHandler) DeleteUserProfile(ctx context.Context, req *user
 
 	err = uih.uc.SoftDeleteUser(ctx, userID)
 	if err != nil {
+		if errors.Is(err, usecase.ErrUserNotFound) {
+			return nil, status.Error(codes.NotFound, "user not found")
+		}
+		
 		return &usersint.DeleteUserProfileResponse{Success: false}, status.Error(codes.Internal, "internal server error")
 	}
 
@@ -100,6 +118,10 @@ func (uh *UserHandler) GetUser(ctx context.Context, req *usersv1.GetUserRequest)
 
 	user, err := uh.uc.GetUser(ctx, userID)
 	if err != nil {
+		if errors.Is(err, usecase.ErrUserNotFound) {
+			return nil, status.Error(codes.NotFound, "user not found")
+		}
+		
 		return nil, status.Error(codes.Internal, "internal server error")
 	}
 	
