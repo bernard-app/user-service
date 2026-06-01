@@ -176,9 +176,10 @@ func (s *Storage) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, 
 	tx := s.getEngine(ctx)
 
 	query, args, err := sq.
-		Select("id", "email", "username", "status", "created_at", "updated_at").
-		From("users").
-		Where(sq.Eq{"id": userID}).
+		Select("u.id", "u.email", "u.username", "u.status", "u.created_at", "u.updated_at", "s.theme", "s.timezone", "s.lang").
+		From("users u").
+		Join("settings s ON u.id = s.user_id").
+		Where(sq.Eq{"u.id": userID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -186,8 +187,9 @@ func (s *Storage) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, 
 	}
 
 	var user entity.User
+	var settings entity.Settings
 
-	err = tx.QueryRow(ctx, query, args...).Scan(&user.ID, &user.Email, &user.Username, &user.Status, &user.CreatedAt, &user.UpdatedAt)
+	err = tx.QueryRow(ctx, query, args...).Scan(&user.ID, &user.Email, &user.Username, &user.Status, &user.CreatedAt, &user.UpdatedAt, &settings.Theme, &settings.TimeZone, &settings.Language)
 	if err != nil {
 		var pgErr *pgconn.PgError
 
@@ -197,6 +199,8 @@ func (s *Storage) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, 
 		
 		return nil, fmt.Errorf("%s: cannot query row: %w", op, err)
 	}
+
+	user.Settings = &settings
 
 	return &user, nil
 }

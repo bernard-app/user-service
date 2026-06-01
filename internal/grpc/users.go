@@ -5,6 +5,7 @@ import (
 	"bernard-user-service/internal/usecase"
 	"context"
 	"errors"
+	"math"
 
 	usersint "github.com/bernard-app/bernard-protos/pkg/users_internal_v1"
 	usersv1 "github.com/bernard-app/bernard-protos/pkg/users_v1"
@@ -124,12 +125,23 @@ func (uh *UserHandler) GetUser(ctx context.Context, req *usersv1.GetUserRequest)
 		
 		return nil, status.Error(codes.Internal, "internal server error")
 	}
+
+	theme := user.Settings.Theme
+
+	if theme > math.MaxInt32 || theme < math.MinInt32 {
+		return nil, status.Error(codes.InvalidArgument, "invalid theme number")
+	}
 	
 	grpcUser := usersv1.User{
 		Id: userID.String(),
 		Email: user.Email,
 		Username: user.Username,
 		Status: user.Status,
+		Settings: &usersv1.Settings{
+			Theme: int32(theme),
+			Timezone: user.Settings.TimeZone,
+			Lang: user.Settings.Language,
+		},
 	}
 
 	return &usersv1.GetUserResponse{User: &grpcUser}, nil
