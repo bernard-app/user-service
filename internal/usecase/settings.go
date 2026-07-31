@@ -13,9 +13,9 @@ import (
 func (u *UseCase) UpdateSettings(ctx context.Context, update *entity.UpdateSettings, userID uuid.UUID) (*entity.Settings, error) {
  	const op = "usecase.UpdateSettings"
 
-  	log := u.log.With(slog.String("op", op))
+  	log := u.Log.With(slog.String("op", op))
   
-  	settings, err := u.db.UpdateSettings(ctx, update, userID)
+  	settings, err := u.DB.UpdateSettings(ctx, update, userID)
     if err != nil {
     	if errors.Is(err, ErrSettingsNotFound) {
      		log.Error("settings not found", "error", err)
@@ -34,9 +34,9 @@ func (u *UseCase) UpdateSettings(ctx context.Context, update *entity.UpdateSetti
 func (u *UseCase) GetSettings(ctx context.Context, userID uuid.UUID) (*entity.Settings, error) {
 	const op = "usecase.GetSettings"
 
-	settings, err := u.db.GetSettings(ctx, userID)
+	settings, err := u.DB.GetSettings(ctx, userID)
 	if err != nil {
-		u.log.Error("cannot get settings", "op", op, "error", err)
+		u.Log.Error("cannot get settings", "op", op, "error", err)
 
 		if errors.Is(err, ErrSettingsNotFound) {
 			return nil, fmt.Errorf("%s: %w", op, ErrSettingsNotFound)

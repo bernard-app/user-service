@@ -35,11 +35,11 @@ type Storage interface {
 }
 
 type UseCase struct {
-	db  Storage
-	tx  TxManager
-	log *slog.Logger
+	DB  Storage
+	TX  TxManager
+	Log *slog.Logger
 }
 
 func New(db Storage, tx TxManager, log *slog.Logger) *UseCase {
-	return &UseCase{db: db, tx: tx, log: log}
+	return &UseCase{DB: db, TX: tx, Log: log}
 }

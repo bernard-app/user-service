@@ -14,10 +14,10 @@ func (u *UseCase) CreateUserProfile(ctx context.Context, user *entity.User, sett
 
 	var createdUser *entity.User
 	
-	err := u.tx.ReadWrite(ctx, func(ctxTx context.Context) error {
+	err := u.TX.ReadWrite(ctx, func(ctxTx context.Context) error {
 		var err error 
 
-		createdUser, err = u.db.CreateUser(ctxTx, user)
+		createdUser, err = u.DB.CreateUser(ctxTx, user)
 		if err != nil {
 			if errors.Is(err, ErrUserExists) {
 				return fmt.Errorf("%s: %w", op, ErrUserExists)
@@ -26,7 +26,7 @@ func (u *UseCase) CreateUserProfile(ctx context.Context, user *entity.User, sett
 			return fmt.Errorf("%s: %w", op, err)
 		}
 
-		createdUser.Settings, err = u.db.CreateSettings(ctxTx, settings, user.ID)
+		createdUser.Settings, err = u.DB.CreateSettings(ctxTx, settings, createdUser.ID)
 		if err != nil {
 			if errors.Is(err, ErrSettingsExists) {
 				return fmt.Errorf("%s: %w", op, ErrSettingsExists)
@@ -38,7 +38,7 @@ func (u *UseCase) CreateUserProfile(ctx context.Context, user *entity.User, sett
 		return nil
 	})
 	if err != nil {
-		u.log.Error("cannot create user", "op", op, "error", err)
+		u.Log.Error("cannot create user", "op", op, "error", err)
 
 		return nil, err
 	}
@@ -49,9 +49,9 @@ func (u *UseCase) CreateUserProfile(ctx context.Context, user *entity.User, sett
 func (u *UseCase) UpdateUser(ctx context.Context, username string, userID uuid.UUID) (*entity.User, error) {
 	const op = "usecase.UpdateUser"
 
-	updatedUser, err := u.db.UpdateUserName(ctx, username, userID)
+	updatedUser, err := u.DB.UpdateUserName(ctx, username, userID)
 	if err != nil {
-		u.log.Error("cannot update user", "op", op, "error", err)
+		u.Log.Error("cannot update user", "op", op, "error", err)
 
 		if errors.Is(err, ErrUserNotFound) {
 			return nil, fmt.Errorf("%s: %w", op, ErrUserNotFound)
@@ -66,9 +66,9 @@ func (u *UseCase) UpdateUser(ctx context.Context, username string, userID uuid.U
 func (u *UseCase) UpdateUserStatus(ctx context.Context, status string, userID uuid.UUID) (*entity.User, error) {
 	const op = "usecase.UpdateUserStatus"
 
-	updatedUser, err := u.db.UpdateUserStatus(ctx, status, userID)
+	updatedUser, err := u.DB.UpdateUserStatus(ctx, status, userID)
 	if err != nil {
-		u.log.Error("cannot udpate user's status", "op", op, "error", err)
+		u.Log.Error("cannot udpate user's status", "op", op, "error", err)
 
 		if errors.Is(err, ErrUserNotFound) {
 			return nil, fmt.Errorf("%s: %w", op, ErrUserNotFound)
@@ -83,9 +83,9 @@ func (u *UseCase) UpdateUserStatus(ctx context.Context, status string, userID uu
 func (u *UseCase) SoftDeleteUser(ctx context.Context, userID uuid.UUID) error {
 	const op = "usecase.SoftDeleteUser"
 
-	err := u.db.SoftDelete(ctx, userID)
+	err := u.DB.SoftDelete(ctx, userID)
 	if err != nil {
-		u.log.Error("cannot soft delete user", "op", op, "error", err)
+		u.Log.Error("cannot soft delete user", "op", op, "error", err)
 
 		if errors.Is(err, ErrUserNotFound) {
 			return fmt.Errorf("%s: %w", op, ErrUserNotFound)
@@ -100,9 +100,9 @@ func (u *UseCase) SoftDeleteUser(ctx context.Context, userID uuid.UUID) error {
 func (u *UseCase) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, error) {
 	const op = "usecase.GetUser"
 
-	user, err := u.db.GetUser(ctx, userID)
+	user, err := u.DB.GetUser(ctx, userID)
 	if err != nil {
-		u.log.Error("cannot get user", "op", op, "error", err)
+		u.Log.Error("cannot get user", "op", op, "error", err)
 
 		if errors.Is(err, ErrUserNotFound) {
 			return nil, fmt.Errorf("%s: %w", op, ErrUserNotFound)
@@ -117,9 +117,9 @@ func (u *UseCase) GetUser(ctx context.Context, userID uuid.UUID) (*entity.User, 
 func (u *UseCase) GetUsersList(ctx context.Context, limit, offset uint64) ([]*entity.User, error) {
 	const op = "usecase.GetUsersList"
 
-	users, err := u.db.GetUsersList(ctx, limit, offset)
+	users, err := u.DB.GetUsersList(ctx, limit, offset)
 	if err != nil {
-		u.log.Error("cannot get users", "op", op, "error", err)
+		u.Log.Error("cannot get users", "op", op, "error", err)
 
 		return nil, err
 	}

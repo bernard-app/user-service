@@ -1,0 +1,9 @@
+filename: usecase.go
+packages:
+  bernard-user-service/internal/usecase:
+    config:
+      dir: "{{.InterfaceDir}}/mocks"
+
+    interfaces:
+      TxManager:
+      Storage:
